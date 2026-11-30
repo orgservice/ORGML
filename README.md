@@ -213,6 +213,19 @@ sudo docker image prune -a
 
 ---
 
+### Enable TCP BBR (The "Secret" Weapon)
+
+<pre><code>sysctl net.ipv4.tcp_congestion_control</code></pre>
+<pre><code>sudo bash -c 'echo "net.core.default_qdisc=fq" >> /etc/sysctl.conf'</code></pre>
+<pre><code>sudo bash -c 'echo "net.ipv4.tcp_congestion_control=bbr" >> /etc/sysctl.conf'</code></pre>
+<pre><code>sudo sysctl -p</code></pre>
+
+##### Verify: Run
+<pre><code>sysctl net.ipv4.tcp_congestion_control</code></pre>
+
+##### It should output
+<pre><code>net.ipv4.tcp_congestion_control = bbr</code></pre>
+
 
 - Service accounts, downloads, thumbnails, rclone configs and cookies are kept on the server (`./accounts`, `./downloads`, `./data/`), so a rebuild does not delete them.
 - Ports: `8181` (web) and `8282` (torrent selector). Change them with `WEB_PORT` and `TORRENT_PORT`.
