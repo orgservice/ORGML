@@ -612,8 +612,12 @@ class TgUploader:
                         isDeleted = True
                     if self.__is_cancelled:
                         return
-                    if not self.__is_corrupted and (
-                        self.__listener.isSuperGroup or config_dict["LEECH_LOG_ID"]
+                    if (
+                        not self.__is_corrupted
+                        and self.__sent_msg
+                        and (
+                            self.__listener.isSuperGroup or config_dict["LEECH_LOG_ID"]
+                        )
                     ):
                         self.__msgs_dict[self.__sent_msg.link] = file_
                     await sleep(1)
@@ -752,15 +756,21 @@ class TgUploader:
                     self.__has_buttons or not self.__leechmsg
                 ):
                     try:
-                        self.__sent_msg = await bot.copy_message(
+                        copied = await bot.copy_message(
                             nrml_media.chat.id,
                             nrml_media.chat.id,
                             nrml_media.id,
                             reply_to_message_id=self.__sent_msg.id,
                             reply_markup=buttons,
                         )
-                        if self.__sent_msg:
+                        if copied:
+                            self.__sent_msg = copied
                             await deleteMessage(nrml_media)
+                        else:
+                            LOGGER.warning(
+                                f"copy_message returned None, keeping original upload. Path: {self.__up_path}"
+                            )
+                            self.__sent_msg = nrml_media
                     except Exception:
                         self.__sent_msg = nrml_media
                 else:
@@ -817,15 +827,21 @@ class TgUploader:
                     self.__has_buttons or not self.__leechmsg
                 ):
                     try:
-                        self.__sent_msg = await bot.copy_message(
+                        copied = await bot.copy_message(
                             nrml_media.chat.id,
                             nrml_media.chat.id,
                             nrml_media.id,
                             reply_to_message_id=self.__sent_msg.id,
                             reply_markup=buttons,
                         )
-                        if self.__sent_msg:
+                        if copied:
+                            self.__sent_msg = copied
                             await deleteMessage(nrml_media)
+                        else:
+                            LOGGER.warning(
+                                f"copy_message returned None, keeping original upload. Path: {self.__up_path}"
+                            )
+                            self.__sent_msg = nrml_media
                     except Exception:
                         self.__sent_msg = nrml_media
                 else:
