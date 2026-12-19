@@ -94,6 +94,8 @@ def parse_user_setting(key, value):
     if key in ("sample_video", "screenshots"):
         top = 30 if key == "sample_video" else 10
         return int(value) if value.isdigit() and 1 <= int(value) <= top else None
+    if key == "min_upload_size":
+        return int(value) if value.isdigit() else None
     if key == "mega_login":
         parts = value.split(maxsplit=1)
         if len(parts) != 2 or "@" not in parts[0]:
@@ -105,6 +107,8 @@ def parse_user_setting(key, value):
 def show_user_setting(key, value):
     from html import escape
 
+    if key == "min_upload_size" and value not in (None, ""):
+        return f"<code>{value} MB</code>" if value else "<code>0</code> (Disabled)"
     if not value:
         return "Not Exists"
     if key == "mega_login":

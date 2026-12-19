@@ -216,7 +216,7 @@ default_desp = {'AS_DOCUMENT': 'Default type of Telegram file upload. Default is
                 'DEBRID_LINK_API': 'Set debrid-link.com API for 172 Supported Hosters Leeching Support. Str',
                 'REAL_DEBRID_API': 'Set real-debrid.com API for Torrent Cache & Few Supported Hosters (VPN Maybe). Str',
                 'LEECH_SPLIT_SIZE': 'Size of split in bytes. Default is 2GB. Default is 4GB if your account is premium.',
-                'MIN_LEECH_UPLOAD_SIZE': 'Minimum size in MB for a video or document to be uploaded to Telegram. Smaller videos/documents are skipped and listed in the task summary; photos, audio and parts of split files are never skipped. Default is 0 (disabled).',
+                'MIN_LEECH_UPLOAD_SIZE': 'Minimum size in MB for a video or document to be uploaded to Telegram. Smaller videos/documents are skipped and listed in the task summary; photos, audio and parts of split files are never skipped. Default is 0 (disabled). Users can override it in User Settings.',
                 'MEDIA_GROUP': 'View Uploaded splitted file parts in media group. Default is False.',
                 'MEGA_EMAIL': 'E-Mail used to sign-in on mega.nz for using premium account. Str',
                 'MEGA_PASSWORD': 'Password for mega.nz account. Str',
