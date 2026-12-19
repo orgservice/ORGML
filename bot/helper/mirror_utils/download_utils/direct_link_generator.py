@@ -2087,7 +2087,7 @@ def lulustream(url):
         or search(r"""file\s*:\s*["']([^"']+)["']""", unpacked)
     ):
         raise DirectDownloadLinkException("ERROR: Stream link not found")
-    return (stream.group(1), f"Referer: {url}")
+    return (stream.group(1), f"Referer: {res.url}")
 
 
 def streamfiles(url):
