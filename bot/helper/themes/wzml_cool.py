@@ -309,6 +309,7 @@ class WZMLStyle:
 ┠<b> 𝐓𝐡𝐮𝐦𝐛 𝐋𝐚𝐲𝐨𝐮𝐭 :</b> <i>{TLAYOUT}</i>
 ┠<b> 𝐒𝐚𝐦𝐩𝐥𝐞 𝐕𝐢𝐝𝐞𝐨 :</b> <i>{SAMPLE}</i>
 ┠<b> 𝐒𝐜𝐫𝐞𝐞𝐧𝐬𝐡𝐨𝐭𝐬 :</b> <i>{SSHOTS}</i>
+┠<b> 𝐌𝐢𝐧 𝐔𝐩𝐥𝐨𝐚𝐝 𝐒𝐢𝐳𝐞 :</b> <i>{MINUP}</i>
 ┠<b> 𝐋𝐞𝐞𝐜𝐡 𝐒𝐩𝐥𝐢𝐭 𝐒𝐢𝐳𝐞 :</b> <code>{SPLIT_SIZE}</code>
 ┠<b> 𝐄𝐪𝐮𝐚𝐥 𝐒𝐩𝐥𝐢𝐭𝐬 :</b> <i>{EQUAL_SPLIT}</i>
 ┠<b> 𝐌𝐞𝐝𝐢𝐚 𝐆𝐫𝐨𝐮𝐩 :</b> <i>{MEDIA_GROUP}</i>
