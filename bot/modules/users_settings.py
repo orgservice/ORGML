@@ -186,6 +186,12 @@ EXTRA_TEXT = {
         "Screenshots taken across every leeched video and uploaded with it as photos.",
         "Send how many screenshots, from 1 to 10.\n<b>Example:</b> <code>5</code>\n<b>Timeout:</b> 60 sec",
     ),
+    "min_upload_size": (
+        "leech",
+        "Min Upload Size",
+        "Videos and documents smaller than this are skipped while leeching. Photos, audio and parts of split files are never skipped. If not set, the bot default is used.",
+        "Send the minimum size in MB, or <code>0</code> to disable it for you.\n<b>Example:</b> <code>50</code>\n<b>Timeout:</b> 60 sec",
+    ),
     "rclone_path": (
         "mirror",
         "Rclone Path",
@@ -283,7 +289,7 @@ for _key, (_cat, _title, _desc, _help) in EXTRA_TEXT.items():
 
 
 def extra_button(buttons, user_dict, user_id, key, position=None):
-    exists = "✅️ " if user_dict.get(key) else ""
+    exists = "✅️ " if user_dict.get(key) not in (None, "") else ""
     buttons.ibutton(f"{exists}{fname_dict[key]}", f"userset {user_id} {key}", position)
 
 
@@ -629,6 +635,7 @@ async def get_user_settings(from_user, key=None, edit_type=None, edit_mode=None)
         )
         extra_button(buttons, user_dict, user_id, "sample_video")
         extra_button(buttons, user_dict, user_id, "screenshots")
+        extra_button(buttons, user_dict, user_id, "min_upload_size")
         buttons.ibutton(
             f"{'✅️' if user_dict.get('auto_thumb') else ''} Auto Thumbnail",
             f"userset {user_id} auto_thumb",
@@ -646,6 +653,13 @@ async def get_user_settings(from_user, key=None, edit_type=None, edit_mode=None)
             f"{'✅️' if lmeta != 'Not Exists' else ''} Metadata",
             f"userset {user_id} lmeta",
         )
+
+        if isinstance(min_up := user_dict.get("min_upload_size"), int):
+            min_up = f"{min_up} MB" if min_up else "Disabled"
+        elif config_dict.get("MIN_LEECH_UPLOAD_SIZE"):
+            min_up = f"{config_dict['MIN_LEECH_UPLOAD_SIZE']} MB (Default)"
+        else:
+            min_up = "Disabled"
 
         text = BotTheme(
             "LEECH",
@@ -668,6 +682,7 @@ async def get_user_settings(from_user, key=None, edit_type=None, edit_mode=None)
             TLAYOUT=user_dict.get("thumb_layout") or "Not Exists",
             SAMPLE=f"{v} sec" if (v := user_dict.get("sample_video")) else "Disabled",
             SSHOTS=user_dict.get("screenshots") or "Disabled",
+            MINUP=min_up,
             MSTORE="Enabled" if mstore else "Disabled",
             ATHUMB=(
                 ("Enabled (Custom Thumbnail wins)" if thumbmsg == "Exists" else "Enabled")
