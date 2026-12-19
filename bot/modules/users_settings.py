@@ -629,19 +629,19 @@ async def get_user_settings(from_user, key=None, edit_type=None, edit_mode=None)
 
         extra_button(buttons, user_dict, user_id, "excluded_ext")
         extra_button(buttons, user_dict, user_id, "thumb_layout")
+        buttons.ibutton(
+            f"{'✅️' if user_dict.get('auto_thumb') else ''} Auto Thumbnail",
+            f"userset {user_id} auto_thumb",
+        )
         mstore = media_store_enabled(user_id)
         buttons.ibutton(
             f"{'✅️' if mstore else ''} Media Store", f"userset {user_id} media_store"
         )
         extra_button(buttons, user_dict, user_id, "sample_video")
         extra_button(buttons, user_dict, user_id, "screenshots")
-        extra_button(buttons, user_dict, user_id, "min_upload_size")
-        buttons.ibutton(
-            f"{'✅️' if user_dict.get('auto_thumb') else ''} Auto Thumbnail",
-            f"userset {user_id} auto_thumb",
-        )
 
         buttons.ibutton("Leech Dump", f"userset {user_id} ldump")
+        extra_button(buttons, user_dict, user_id, "min_upload_size")
         ldump = "Not Exists" if (val := user_dict.get("ldump", "")) == "" else len(val)
 
         lmeta = (
