@@ -122,9 +122,14 @@ class TgUploader:
         self.__leech_utils = self.__listener.leech_utils
         self.__skipped_files = []
         self.skipped_size = 0
-        self.__min_upload_size = (
-            max(int(config_dict.get("MIN_LEECH_UPLOAD_SIZE") or 0), 0) * 1024 * 1024
+        # user setting (0 = disabled for the user) wins over the bot default
+        user_min = user_data.get(self.__user_id, {}).get("min_upload_size")
+        min_mb = (
+            user_min
+            if isinstance(user_min, int)
+            else config_dict.get("MIN_LEECH_UPLOAD_SIZE")
         )
+        self.__min_upload_size = max(int(min_mb or 0), 0) * 1024 * 1024
 
     async def __skip_small_file(self, file_, f_path, f_size, dirpath):
         # Only videos and documents are filtered. Photos, audio and parts of
