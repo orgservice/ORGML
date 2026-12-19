@@ -628,6 +628,18 @@ def direct_link_generator(link):
         return easyupload(link)
     elif "streamvid.net" in domain:
         return streamvid(link)
+    elif any(x in domain for x in ["vidara.so", "vidara.to", "vidwara.cc"]):
+        return vidara(link)
+    elif any(
+        x in domain
+        for x in ["lulustream.com", "luluvido.com", "lplaygo.com", "luplaylu.com"]
+    ):
+        return lulustream(link)
+    elif any(
+        x in domain
+        for x in ["streamfiles.net", "streamfile.net", "streamfiles.site"]
+    ):
+        return streamfiles(link)
     elif "instagram.com" in domain:
         return instagram(link)
     elif any(
@@ -1983,6 +1995,200 @@ def streamvid(url: str):
         elif error := html.xpath('//div[@class="not-found-text"]/text()'):
             raise DirectDownloadLinkException(f"ERROR: {error[0]}")
         raise DirectDownloadLinkException("ERROR: Something went wrong")
+
+
+def _unpack_packed_js(source):
+    """Unpack a Dean Edwards packed (p,a,c,k,e,d) script, empty string if none."""
+    if not (
+        packed := search(
+            r"eval\(function\(p,a,c,k,e,[dr]\)[\s\S]+?}\('([\s\S]+?)',\s*(\d+),\s*(\d+),\s*'([\s\S]+?)'\.split\('\|'\)",
+            source,
+        )
+    ):
+        return ""
+    # the payload is a js string literal: undo its \\ and \' escaping
+    payload = re_sub(r"\\([\\'])", r"\1", packed.group(1))
+    base, words = int(packed.group(2)), packed.group(4).split("|")
+    alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+    def decode(word):
+        if base <= 36:
+            return int(word, base)
+        num = 0
+        for char in word:
+            num = num * base + alphabet.index(char)
+        return num
+
+    def replace(token):
+        word = token.group(0)
+        if not word.isalnum():
+            return word
+        try:
+            idx = decode(word)
+        except ValueError:
+            return word
+        return words[idx] if idx < len(words) and words[idx] else word
+
+    return re_sub(r"\b\w+\b", replace, payload)
+
+
+def vidara(url):
+    if not (slug := search(r"/(?:v|e)/([a-zA-Z0-9_-]+)", url)):
+        raise DirectDownloadLinkException("ERROR: Invalid Vidara link")
+    slug = slug.group(1)
+    origin = f"https://{urlparse(url).hostname}"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Origin": origin,
+        "Referer": f"{origin}/e/{slug}",
+    }
+    with Session() as session:
+        try:
+            res = session.post(
+                f"{origin}/api/stream",
+                json={"filecode": slug, "device": "web"},
+                headers=headers,
+                timeout=20,
+            )
+            res.raise_for_status()
+            data = res.json()
+        except Exception as e:
+            raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
+    if not isinstance(data, dict):
+        raise DirectDownloadLinkException("ERROR: Invalid response from Vidara")
+    stream_url = data.get("streaming_url") or data.get("signedVideoUrl")
+    if not isinstance(stream_url, str) or not stream_url.strip():
+        raise DirectDownloadLinkException("ERROR: Stream link not found")
+    return (stream_url.strip(), f"Referer: {origin}/")
+
+
+def lulustream(url):
+    with Session() as session:
+        try:
+            res = session.get(
+                url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+                    "Referer": url,
+                },
+                timeout=20,
+            )
+            res.raise_for_status()
+        except Exception as e:
+            raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
+    if not (unpacked := _unpack_packed_js(res.text)):
+        raise DirectDownloadLinkException("ERROR: Player script not found")
+    unpacked = unpacked.replace("\\/", "/")
+    if not (
+        stream := search(r"""file\s*:\s*["']([^"']+\.m3u8[^"']*)["']""", unpacked)
+        or search(r"""file\s*:\s*["']([^"']+\.mp4[^"']*)["']""", unpacked)
+        or search(r"""file\s*:\s*["']([^"']+)["']""", unpacked)
+    ):
+        raise DirectDownloadLinkException("ERROR: Stream link not found")
+    return (stream.group(1), f"Referer: {url}")
+
+
+def streamfiles(url):
+    url = url.strip()
+    if not (
+        slug := search(
+            r"/(?:(?:e|v|d)/|embed-)?([a-zA-Z0-9_-]{8,})(?:\.html)?", urlparse(url).path
+        )
+    ):
+        raise DirectDownloadLinkException("ERROR: Invalid StreamFiles link")
+    slug = slug.group(1)
+
+    def __extract_stream_url(text):
+        if not text:
+            return None
+        text = text.replace("\\/", "/")
+        if "eval(function(p,a,c,k,e" in text:
+            text += "\n" + _unpack_packed_js(text).replace("\\/", "/")
+        for pattern in (
+            r"""(?i)(?:file|src|source)\s*[:=]\s*["'](https?://[^"']+\.(?:m3u8|mp4)[^"']*)["']""",
+            r"""(?i)["'](https?://[^"']+\.m3u8[^"']*)["']""",
+            r"""(?i)["'](https?://[^"']+\.mp4[^"']*)["']""",
+        ):
+            if found := search(pattern, text):
+                return found.group(1)
+        return None
+
+    with Session() as session:
+        session.headers.update(
+            {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+                "Referer": f"https://{urlparse(url).hostname}/",
+            }
+        )
+        try:
+            page = session.get(url, timeout=20)
+            page.raise_for_status()
+        except Exception as e:
+            raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
+        final = urlparse(page.url)
+        origin = f"{final.scheme}://{final.netloc}"
+        page_path = final.path + (f"?{final.query}" if final.query else "")
+        if "xvs-ph" not in page.text and f'value="{slug}"' not in page.text:
+            raise DirectDownloadLinkException(
+                "ERROR: Video not found, it may be removed or blocked"
+            )
+        for name, value in findall(
+            r"""\$\.cookie\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]""", page.text
+        ):
+            session.cookies.set(name, value, domain=final.hostname)
+
+        video_url = None
+        try:
+            api = session.post(
+                f"{origin}/dl",
+                data={
+                    "op": "play",
+                    "file_code": slug,
+                    "embed": "0",
+                    "u": page_path,
+                    "ref": "",
+                },
+                headers={
+                    "Accept": "*/*",
+                    "Origin": origin,
+                    "Referer": page.url,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                timeout=20,
+            )
+            api.raise_for_status()
+            data = api.json()
+            if data.get("status") == "ok":
+                video_url = __extract_stream_url(
+                    f"{data.get('html', '')}\n{data.get('js', '')}"
+                )
+            elif data.get("status") == "wait":
+                raise DirectDownloadLinkException(
+                    "ERROR: Video is still processing, try again later"
+                )
+        except DirectDownloadLinkException:
+            raise
+        except Exception as e:
+            LOGGER.info(f"StreamFiles /dl failed, trying fallback: {e}")
+
+        if not video_url:
+            try:
+                nc = session.get(
+                    f"{page.url}{'&' if '?' in page.url else '?'}nc=1", timeout=20
+                )
+                nc.raise_for_status()
+                video_url = __extract_stream_url(nc.text)
+            except Exception as e:
+                raise DirectDownloadLinkException(
+                    f"ERROR: {e.__class__.__name__}"
+                ) from e
+    if not video_url:
+        raise DirectDownloadLinkException("ERROR: Stream link not found")
+    return (video_url, f"Referer: {origin}/")
+
 
 def instagram(link: str) -> str:
     """
