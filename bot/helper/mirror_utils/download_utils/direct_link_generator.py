@@ -15,7 +15,6 @@ from lxml.etree import HTML
 from requests import Session, session as req_session, post, get
 from urllib.parse import parse_qs, quote, unquote, urlparse, urljoin
 from cloudscraper import create_scraper
-from curl_cffi import requests as curl_requests
 from lk21 import Bypass
 from http.cookiejar import MozillaCookieJar
 
@@ -631,8 +630,6 @@ def direct_link_generator(link):
         return streamvid(link)
     elif any(x in domain for x in ["vidara.so", "vidara.to", "vidwara.cc"]):
         return vidara(link)
-    elif domain == "seen.st" or domain.endswith(".seen.st"):
-        return seen(link)
     elif any(
         x in domain
         for x in ["streamfiles.net", "streamfile.net", "streamfiles.site"]
@@ -2060,46 +2057,6 @@ def vidara(url):
     if not isinstance(stream_url, str) or not stream_url.strip():
         raise DirectDownloadLinkException("ERROR: Stream link not found")
     return (stream_url.strip(), f"Referer: {origin}/")
-
-
-def seen(url):
-    path_ = urlparse(url).path
-    if not (slug := search(r"^/(?:[ev]/)?([a-zA-Z0-9_-]{8,})/?$", path_)):
-        raise DirectDownloadLinkException("ERROR: Invalid Seen link")
-    origin = "https://seen.st"
-    try:
-        # seen.st rejects plain requests, so present a real browser fingerprint
-        res = curl_requests.get(
-            f"{origin}/e/{slug.group(1)}",
-            headers={"Referer": f"{origin}/"},
-            impersonate="chrome",
-            timeout=20,
-        )
-    except Exception as e:
-        raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
-    if res.status_code != 200:
-        raise DirectDownloadLinkException(
-            f"ERROR: Seen page returned HTTP {res.status_code}"
-        )
-    if not (
-        cfg := search(
-            r'(?s)<script type="application/json" id="pl-cfg">(.*?)</script>',
-            res.text,
-        )
-    ):
-        raise DirectDownloadLinkException("ERROR: Player config not found")
-    try:
-        stream = loads(cfg.group(1))["src"]
-    except Exception as e:
-        raise DirectDownloadLinkException("ERROR: Invalid player config") from e
-    if not stream:
-        raise DirectDownloadLinkException("ERROR: Stream link not found")
-    # the CDN is given what the browser player sends
-    user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    return (
-        urljoin(origin, stream),
-        f"Referer: {origin}/|Origin: {origin}|User-Agent: {user_agent}",
-    )
 
 
 def streamfiles(url):
