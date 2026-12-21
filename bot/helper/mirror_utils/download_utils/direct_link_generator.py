@@ -2065,12 +2065,13 @@ def vidara(url):
 
 
 def lulustream(url):
+    user_agent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
     with Session() as session:
         try:
             res = session.get(
                 url,
                 headers={
-                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+                    "User-Agent": user_agent,
                     "Referer": url,
                 },
                 timeout=20,
@@ -2087,7 +2088,12 @@ def lulustream(url):
         or search(r"""file\s*:\s*["']([^"']+)["']""", unpacked)
     ):
         raise DirectDownloadLinkException("ERROR: Stream link not found")
-    return (stream.group(1), f"Referer: {res.url}")
+    link = stream.group(1)
+    header = f"Referer: {res.url}"
+    # "|" separated headers are only split on the HLS (yt-dlp) path, not for aria2
+    if ".m3u8" in link:
+        header += f"|User-Agent: {user_agent}"
+    return (link, header)
 
 
 def streamfiles(url):
