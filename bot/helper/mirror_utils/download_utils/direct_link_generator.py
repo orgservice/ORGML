@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 from threading import Thread
 from base64 import b64decode
@@ -16,6 +17,7 @@ from requests import Session, session as req_session, post, get
 from urllib.parse import parse_qs, quote, unquote, urlparse, urljoin
 from cloudscraper import create_scraper
 from lk21 import Bypass
+from requests_cache import uninstall_cache
 from http.cookiejar import MozillaCookieJar
 
 from bot import LOGGER, config_dict
@@ -27,6 +29,9 @@ from bot.helper.ext_utils.bot_utils import (
 )
 from bot.helper.ext_utils.exceptions import DirectDownloadLinkException
 from bot.helper.ext_utils.help_messages import PASSWORD_ERROR_MESSAGE
+
+# importing lk21 installs a global SQLite cache on requests, which breaks yt-dlp
+uninstall_cache()
 
 _caches = {}
 user_agent = (
