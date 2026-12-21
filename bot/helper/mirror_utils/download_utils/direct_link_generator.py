@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 from threading import Thread
 from base64 import b64decode
@@ -17,7 +16,6 @@ from requests import Session, session as req_session, post, get
 from urllib.parse import parse_qs, quote, unquote, urlparse, urljoin
 from cloudscraper import create_scraper
 from lk21 import Bypass
-from requests_cache import uninstall_cache
 from http.cookiejar import MozillaCookieJar
 
 from bot import LOGGER, config_dict
@@ -29,9 +27,6 @@ from bot.helper.ext_utils.bot_utils import (
 )
 from bot.helper.ext_utils.exceptions import DirectDownloadLinkException
 from bot.helper.ext_utils.help_messages import PASSWORD_ERROR_MESSAGE
-
-# importing lk21 installs a global SQLite cache on requests, which breaks yt-dlp
-uninstall_cache()
 
 _caches = {}
 user_agent = (
@@ -635,11 +630,8 @@ def direct_link_generator(link):
         return streamvid(link)
     elif any(x in domain for x in ["vidara.so", "vidara.to", "vidwara.cc"]):
         return vidara(link)
-    elif any(
-        x in domain
-        for x in ["lulustream.com", "luluvido.com", "lplaygo.com", "luplaylu.com"]
-    ):
-        return lulustream(link)
+    elif domain == "seen.st" or domain.endswith(".seen.st"):
+        return seen(link)
     elif any(
         x in domain
         for x in ["streamfiles.net", "streamfile.net", "streamfiles.site"]
@@ -2069,36 +2061,40 @@ def vidara(url):
     return (stream_url.strip(), f"Referer: {origin}/")
 
 
-def lulustream(url):
-    user_agent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+def seen(url):
+    path_ = urlparse(url).path
+    if not (slug := search(r"^/(?:[ev]/)?([a-zA-Z0-9_-]{8,})/?$", path_)):
+        raise DirectDownloadLinkException("ERROR: Invalid Seen link")
+    origin = "https://seen.st"
+    user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     with Session() as session:
         try:
             res = session.get(
-                url,
-                headers={
-                    "User-Agent": user_agent,
-                    "Referer": url,
-                },
+                f"{origin}/e/{slug.group(1)}",
+                headers={"User-Agent": user_agent},
                 timeout=20,
             )
             res.raise_for_status()
         except Exception as e:
             raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
-    if not (unpacked := _unpack_packed_js(res.text)):
-        raise DirectDownloadLinkException("ERROR: Player script not found")
-    unpacked = unpacked.replace("\\/", "/")
     if not (
-        stream := search(r"""file\s*:\s*["']([^"']+\.m3u8[^"']*)["']""", unpacked)
-        or search(r"""file\s*:\s*["']([^"']+\.mp4[^"']*)["']""", unpacked)
-        or search(r"""file\s*:\s*["']([^"']+)["']""", unpacked)
+        cfg := search(
+            r'(?s)<script type="application/json" id="pl-cfg">(.*?)</script>',
+            res.text,
+        )
     ):
+        raise DirectDownloadLinkException("ERROR: Player config not found")
+    try:
+        stream = loads(cfg.group(1))["src"]
+    except Exception as e:
+        raise DirectDownloadLinkException("ERROR: Invalid player config") from e
+    if not stream:
         raise DirectDownloadLinkException("ERROR: Stream link not found")
-    link = stream.group(1)
-    header = f"Referer: {res.url}"
-    # "|" separated headers are only split on the HLS (yt-dlp) path, not for aria2
-    if ".m3u8" in link:
-        header += f"|User-Agent: {user_agent}"
-    return (link, header)
+    # the CDN is given what the browser player sends
+    return (
+        urljoin(origin, stream),
+        f"Referer: {origin}/|Origin: {origin}|User-Agent: {user_agent}",
+    )
 
 
 def streamfiles(url):
