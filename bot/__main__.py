@@ -69,7 +69,6 @@ from .modules import (
     gd_list,
     cancel_mirror,
     mirror_leech,
-    auto_leech,
     status,
     torrent_search,
     torrent_select,
