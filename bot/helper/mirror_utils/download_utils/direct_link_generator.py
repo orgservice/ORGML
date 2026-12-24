@@ -632,7 +632,7 @@ def direct_link_generator(link):
         return vidara(link)
     elif any(
         x in domain
-        for x in ["streamfiles.net", "streamfile.net", "streamfiles.site"]
+        for x in ["streamfiles.net", "streamfile.net", "streamfile.cc", "streamfiles.site"]
     ):
         return streamfiles(link)
     elif "instagram.com" in domain:
@@ -2183,15 +2183,6 @@ def streamfiles(url):
 def instagram(link: str) -> str:
     """
     Fetches the direct video download URL from an Instagram post.
-
-    Args:
-        link (str): The Instagram post URL.
-
-    Returns:
-        str: The direct video URL.
-
-    Raises:
-        DirectDownloadLinkException: If any error occurs during the process.
     """
  
     full_url = f"https://instagramcdn.vercel.app/api/video?postUrl={link}"
