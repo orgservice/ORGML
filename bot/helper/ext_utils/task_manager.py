@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from time import time
-from asyncio import Event sleep
+from asyncio import Event, sleep
 from bot import (
     bot_cache,
     config_dict,
