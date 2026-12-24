@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from time import time
-from asyncio import Event
-
+from asyncio import Event sleep
 from bot import (
     bot_cache,
     config_dict,
@@ -170,6 +169,36 @@ async def start_from_queued():
                 for uid in list(queued_dl.keys()):
                     start_dl_from_queued(uid)
 
+async def queue_watch():
+    missing = set()
+    while True:
+        await sleep(60)
+        try:
+            if not (
+                config_dict["QUEUE_ALL"]
+                or config_dict["QUEUE_DOWNLOAD"]
+                or config_dict["QUEUE_UPLOAD"]
+            ):
+                missing.clear()
+                continue
+            freed = []
+            async with queue_dict_lock:
+                gone = {
+                    uid
+                    for uid in (non_queued_dl | non_queued_up)
+                    if uid not in download_dict
+                }
+                for uid in gone & missing:
+                    non_queued_dl.discard(uid)
+                    non_queued_up.discard(uid)
+                    freed.append(uid)
+                missing = gone - set(freed)
+            if freed:
+                LOGGER.warning(f"Queue: freed {len(freed)} slot(s) of lost task(s): {freed}")
+            if freed or queued_dl or queued_up:
+                await start_from_queued()
+        except Exception as e:
+            LOGGER.error(f"Queue Watch: {e}")
 
 async def limit_checker(
     size,
