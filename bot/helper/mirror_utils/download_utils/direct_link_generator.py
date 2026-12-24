@@ -2097,26 +2097,46 @@ def streamfiles(url):
             page.raise_for_status()
         except Exception as e:
             raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
+        watch_text = page.text
+        embed = "0"
+        # the player is inside an iframe: /e/<slug>
+        if iframe := search(rf"""<iframe[^>]+src=["']([^"']*/e/{slug}[^"']*)["']""", watch_text):
+            if "xvs-ph" not in watch_text and f'value="{slug}"' not in watch_text:
+                raise DirectDownloadLinkException(
+                    "ERROR: Video not found, it may be removed or blocked"
+                )
+            try:
+                page = session.get(
+                    urljoin(page.url, iframe.group(1)),
+                    headers={"Referer": page.url},
+                    timeout=20,
+                )
+                page.raise_for_status()
+            except Exception as e:
+                raise DirectDownloadLinkException(
+                    f"ERROR: {e.__class__.__name__}"
+                ) from e
+            embed = "1"
         final = urlparse(page.url)
         origin = f"{final.scheme}://{final.netloc}"
         page_path = final.path + (f"?{final.query}" if final.query else "")
-        if "xvs-ph" not in page.text and f'value="{slug}"' not in page.text:
+        if embed == "0" and "xvs-ph" not in page.text and f'value="{slug}"' not in page.text:
             raise DirectDownloadLinkException(
                 "ERROR: Video not found, it may be removed or blocked"
             )
         for name, value in findall(
-            r"""\$\.cookie\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]""", page.text
+            r"""\$\.cookie\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]""", f"{watch_text}\n{page.text}"
         ):
             session.cookies.set(name, value, domain=final.hostname)
 
-        video_url = None
+        video_url = __extract_stream_url(page.text) if embed == "1" else None
         try:
-            api = session.post(
+            api = None if video_url else session.post(
                 f"{origin}/dl",
                 data={
                     "op": "play",
                     "file_code": slug,
-                    "embed": "0",
+                    "embed": embed,
                     "u": page_path,
                     "ref": "",
                 },
@@ -2128,8 +2148,9 @@ def streamfiles(url):
                 },
                 timeout=20,
             )
-            api.raise_for_status()
-            data = api.json()
+            if api:
+                api.raise_for_status()
+            data = api.json() if api else {}
             if data.get("status") == "ok":
                 video_url = __extract_stream_url(
                     f"{data.get('html', '')}\n{data.get('js', '')}"
