@@ -33,6 +33,8 @@ from bot import (
     INCOMPLETE_TASK_NOTIFIER,
     scheduler,
 )
+from bot import bot_loop
+from bot.helper.ext_utils.task_manager import queue_watch
 from bot.version import get_version
 from .helper.ext_utils.fs_utils import start_cleanup, clean_all, exit_clean_up
 from .helper.ext_utils.bot_utils import (
@@ -67,6 +69,7 @@ from .modules import (
     gd_list,
     cancel_mirror,
     mirror_leech,
+    auto_leech,
     status,
     torrent_search,
     torrent_select,
@@ -400,6 +403,7 @@ async def main():
         log_check(),
     )
     await sync_to_async(start_aria2_listener, wait=False)
+    bot_loop.create_task(queue_watch())
 
     bot.add_handler(
         MessageHandler(start, filters=command(BotCommands.StartCommand) & private)
